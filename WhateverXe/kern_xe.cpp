@@ -18971,6 +18971,14 @@ uint32_t XE::wrapTGLPortDDC(void *port, uint32_t block, uint8_t *data, bool forc
 	tglTrace(1, id, false, block, force, 0, 0);
 	const auto r = FunctionCast(wrapTGLPortDDC, callbackXE->orgTGLPortDDC)(port, block, data, force);
 	tglTrace(1, id, true, block, force, r, 0);
+	// Hide the sink's YCbCr claims (CTA-861 byte 3, bits 5:4) before the donor reads them.
+	if (r == 0 && data && block == 2 && data[0] == 0x02 && data[1] >= 2 && checkKernelArgument("-wex-force-rgb8")) {
+		data[3] = static_cast<uint8_t>(data[3] & ~0x30);
+		uint8_t sum = 0;
+		for (unsigned i = 0; i < 127; ++i) sum = static_cast<uint8_t>(sum + data[i]);
+		data[127] = static_cast<uint8_t>(0 - sum);
+		IORegistryEntry::getRegistryRoot()->setProperty("TGLForceRGB8", true);
+	}
 	cachePanelDepth(port,block,data,r);
 	if (r == 0 && data && (block == 1 || block == 2)) {
 		char key[40]; snprintf(key, sizeof(key), "TGLWEGPort%uDDC%s", id, block == 1 ? "Base" : "Extension");
